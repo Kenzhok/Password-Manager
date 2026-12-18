@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>Team15 Password Manager - Dashboard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="navbar">
+    <div class="nav-inner">
+      <span class="brand">Team15 Vault</span>
+      <nav class="nav-links">
+        <a href="{{ url_for('vault.vault_view') }}">Vault</a>
+        <a href="{{ url_for('vault.dashboard') }}">Dashboard &amp; Backups</a>
+        <span id="inactivity-countdown" class="timer-badge" data-minutes="{{ user.timeout_minutes }}">Lock in --:--</span>
+        <form id="auto-lock-form" method="POST" action="{{ url_for('auth.lock_vault') }}" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-secondary btn-sm">Lock</button>
+        </form>
+        <form method="POST" action="{{ url_for('auth.logout') }}" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-danger btn-sm">Logout</button>
+        </form>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ category }}">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <div class="stats-grid">
+      <div class="card">
+        <div class="muted">Stored Credentials</div>
+        <div class="stat-value">{{ credential_count }}</div>
+      </div>
+      <div class="card">
+        <div class="muted">Cloud Backups</div>
+        <div class="stat-value">{{ backup_count }}</div>
+      </div>
+      <div class="card">
+        <div class="muted">Inactivity Timeout</div>
+        <div class="stat-value">{{ user.timeout_minutes }} min</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Inactivity Auto-Lock</h2>
+      <form method="POST" action="{{ url_for('auth.update_timeout') }}" class="actions-row">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="timeout_minutes">Timeout (1–15 minutes):</label>
+        <input type="number" id="timeout_minutes" name="timeout_minutes" min="1" max="15" value="{{ user.timeout_minutes }}">
+        <button type="submit" class="btn">Save Timeout</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Encrypted Cloud Backup (Nextcloud WebDAV)</h2>
+      <p class="muted">Backups are encrypted with your vault key and verified with SHA-256 and AES-256-GCM.</p>
+      <form method="POST" action="{{ url_for('backup.create_backup') }}" style="margin-top: 0.75rem;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn">Create &amp; Upload Backup</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Your Cloud Backups</h2>
+      {% if backups %}
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>Filename</th>
+                <th>Size (bytes)</th>
+                <th>Created (UTC)</th>
+                <th>Restore</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for b in backups %}
+                <tr>
+                  <td>{{ b.file_name }}</td>
+                  <td>{{ b.size_bytes }}</td>
+                  <td>{{ b.created_at }}</td>
+                  <td>
+                    <form method="POST" action="{{ url_for('backup.restore_backup', backup_id=b.backup_id) }}" class="actions-row">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <input type="password" name="backup_master_password" placeholder="Backup Master Password" required>
+                      <label class="checkbox-label">
+                        <input type="checkbox" name="confirm_restore" value="RESTORE" required>
+                        Confirm overwrite
+                      </label>
+                      <button type="submit" class="btn btn-danger btn-sm">Restore</button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="muted">No cloud backups created yet.</p>
+      {% endif %}
+    </div>
+  </main>
+
+  <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>

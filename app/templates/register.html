@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Team15 Password Manager - Register &amp; 2FA Setup</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <main class="auth-container">
+    <div class="card">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }}">{{ message }}</div>
+        {% endfor %}
+      {% endwith %}
+
+      {% if mode == 'totp_setup' %}
+        <h1>Set Up 2FA Authenticator</h1>
+        <p class="muted">Scan this QR code in your authenticator app or enter the secret manually, then verify with a 6-digit code.</p>
+        <div class="qr-wrapper">
+          <img src="data:image/png;base64,{{ qr_b64 }}" alt="TOTP QR Code">
+        </div>
+        <div class="form-group">
+          <label>Manual Secret Key</label>
+          <div class="code-box">{{ totp_secret }}</div>
+        </div>
+        <form method="POST" action="{{ url_for('totp.setup') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="form-group">
+            <label for="totp_code">Verification Code</label>
+            <input type="text" id="totp_code" name="totp_code" maxlength="6" autocomplete="one-time-code" required>
+          </div>
+          <button type="submit" class="btn btn-block">Activate 2FA &amp; Unlock Vault</button>
+        </form>
+
+      {% elif mode == 'recovery_codes' %}
+        <h1>Save Your Recovery Codes</h1>
+        <p class="muted">Store these 10 single-use recovery codes in a safe place. They will not be shown again.</p>
+        <div class="recovery-grid">
+          {% for code in recovery_codes %}
+            <div class="code-box">{{ code }}</div>
+          {% endfor %}
+        </div>
+        <a href="{{ url_for('vault.vault_view') }}" class="btn btn-block">Continue to Vault</a>
+
+      {% else %}
+        <h1>Create Secure Vault</h1>
+        <p class="muted">Choose a unique username and a master password (12–128 characters).</p>
+        <form method="POST" action="{{ url_for('auth.register') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="form-group">
+            <label for="username">Username</label>
+            <input type="text" id="username" name="username" minlength="3" maxlength="50" required>
+          </div>
+          <div class="form-group">
+            <label for="password">Master Password</label>
+            <input type="password" id="password" name="password" minlength="12" maxlength="128" required>
+          </div>
+          <div class="form-group">
+            <label for="confirm_password">Confirm Master Password</label>
+            <input type="password" id="confirm_password" name="confirm_password" minlength="12" maxlength="128" required>
+          </div>
+          <button type="submit" class="btn btn-block">Create Account &amp; Set Up 2FA</button>
+        </form>
+        <p class="muted" style="margin-top: 1rem;">
+          Already have a vault? <a href="{{ url_for('auth.login') }}">Sign in</a>
+        </p>
+      {% endif %}
+    </div>
+  </main>
+</body>
+</html>

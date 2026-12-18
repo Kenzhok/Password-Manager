@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>Team15 Password Manager - Vault</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="navbar">
+    <div class="nav-inner">
+      <span class="brand">Team15 Vault</span>
+      <nav class="nav-links">
+        <a href="{{ url_for('vault.vault_view') }}">Vault</a>
+        <a href="{{ url_for('vault.dashboard') }}">Dashboard &amp; Backups</a>
+        <span id="inactivity-countdown" class="timer-badge" data-minutes="{{ user.timeout_minutes }}">Lock in --:--</span>
+        <form id="auto-lock-form" method="POST" action="{{ url_for('auth.lock_vault') }}" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-secondary btn-sm">Lock</button>
+        </form>
+        <form method="POST" action="{{ url_for('auth.logout') }}" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-danger btn-sm">Logout</button>
+        </form>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ category }}">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <div class="card">
+      <h2>Add New Credential</h2>
+      <form method="POST" action="{{ url_for('vault.create') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group">
+          <label for="add-name">Service / Name (max 100)</label>
+          <input type="text" id="add-name" name="name" maxlength="100" required>
+        </div>
+        <div class="form-group">
+          <label for="add-username">Username / Email (max 254)</label>
+          <input type="text" id="add-username" name="username" maxlength="254" required>
+        </div>
+        <div class="form-group">
+          <label for="add-password">Password (max 128)</label>
+          <div class="input-with-btn">
+            <input type="password" id="add-password" name="password" maxlength="128" required>
+            <button type="button" class="btn btn-secondary js-open-generator" data-target="add-password">Generate</button>
+          </div>
+        </div>
+        <button type="submit" class="btn">Save Credential</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Stored Credentials</h2>
+      {% if credentials %}
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Username</th>
+                <th>Password</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for cred in credentials %}
+                <tr>
+                  <td>{{ cred.name }}</td>
+                  <td>{{ cred.username }}</td>
+                  <td class="js-pw-cell" data-id="{{ cred.credential_id }}" data-revealed="false">{{ cred.password_masked }}</td>
+                  <td>
+                    <div class="actions-row">
+                      <button type="button" class="btn btn-secondary btn-sm js-reveal-btn" data-id="{{ cred.credential_id }}">Reveal</button>
+                      <button type="button" class="btn btn-secondary btn-sm js-edit-btn" data-id="{{ cred.credential_id }}" data-name="{{ cred.name }}" data-username="{{ cred.username }}">Edit</button>
+                      <form method="POST" action="{{ url_for('vault.delete', credential_id=cred.credential_id) }}" class="inline-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="muted">No credentials stored yet.</p>
+      {% endif %}
+    </div>
+  </main>
+
+  <!-- Edit Credential Modal -->
+  <div id="edit-modal" class="modal hidden">
+    <div class="card modal-content">
+      <h2>Edit Credential</h2>
+      <form id="edit-credential-form" method="POST" action="">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group">
+          <label for="edit-name">Service / Name</label>
+          <input type="text" id="edit-name" name="name" maxlength="100" required>
+        </div>
+        <div class="form-group">
+          <label for="edit-username">Username / Email</label>
+          <input type="text" id="edit-username" name="username" maxlength="254" required>
+        </div>
+        <div class="form-group">
+          <label for="edit-password">New Password</label>
+          <div class="input-with-btn">
+            <input type="password" id="edit-password" name="password" maxlength="128" required>
+            <button type="button" class="btn btn-secondary js-open-generator" data-target="edit-password">Generate</button>
+          </div>
+        </div>
+        <div class="actions-row">
+          <button type="submit" class="btn">Update</button>
+          <button type="button" id="close-edit-modal" class="btn btn-secondary">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Password Generator Modal -->
+  <div id="generator-modal" class="modal hidden">
+    <div class="card modal-content">
+      <h2>Password Generator</h2>
+      <div class="form-group">
+        <label for="gen-length">Length (8–64)</label>
+        <input type="number" id="gen-length" min="8" max="64" value="16">
+      </div>
+      <div class="checkbox-grid">
+        <label class="checkbox-label"><input type="checkbox" id="gen-upper" checked> Uppercase (A-Z)</label>
+        <label class="checkbox-label"><input type="checkbox" id="gen-lower" checked> Lowercase (a-z)</label>
+        <label class="checkbox-label"><input type="checkbox" id="gen-digits" checked> Digits (0-9)</label>
+        <label class="checkbox-label"><input type="checkbox" id="gen-special" checked> Special (!@#$)</label>
+      </div>
+      <div class="form-group">
+        <label for="gen-output">Generated Password</label>
+        <input type="text" id="gen-output" readonly>
+      </div>
+      <div class="actions-row">
+        <button type="button" id="run-generator-btn" class="btn btn-secondary">Generate</button>
+        <button type="button" id="apply-generated-btn" class="btn">Use Password</button>
+        <button type="button" id="close-generator-modal" class="btn btn-secondary">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>

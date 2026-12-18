@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Team15 Password Manager - Login</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <main class="auth-container">
+    <div class="card">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }}">{{ message }}</div>
+        {% endfor %}
+      {% endwith %}
+
+      {% if mode == 'totp_verify' %}
+        <h1>Two-Factor Verification</h1>
+        <p class="muted">Enter the 6-digit code from your authenticator app to unlock your vault.</p>
+        <form method="POST" action="{{ url_for('totp.verify') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="form-group">
+            <label for="totp_code">6-Digit TOTP Code</label>
+            <input type="text" id="totp_code" name="totp_code" maxlength="6" autocomplete="one-time-code" required>
+          </div>
+          <button type="submit" class="btn btn-block">Unlock Vault</button>
+        </form>
+        <p class="muted" style="margin-top: 1rem;">
+          Lost your authenticator? <a href="{{ url_for('recovery.verify_recovery') }}">Use a recovery code</a>
+        </p>
+
+      {% elif mode == 'recovery_verify' %}
+        <h1>Account Recovery</h1>
+        <p class="muted">Enter one of your single-use recovery codes. You will be required to set up 2FA again immediately.</p>
+        <form method="POST" action="{{ url_for('recovery.verify_recovery') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="form-group">
+            <label for="recovery_code">Recovery Code</label>
+            <input type="text" id="recovery_code" name="recovery_code" placeholder="XXXX-XXXX-XXXX" required>
+          </div>
+          <button type="submit" class="btn btn-block">Verify Recovery Code</button>
+        </form>
+        <p class="muted" style="margin-top: 1rem;">
+          <a href="{{ url_for('totp.verify') }}">Back to TOTP verification</a>
+        </p>
+
+      {% else %}
+        <h1>Team15 Vault Login</h1>
+        <p class="muted">Sign in with your username and master password.</p>
+        <form method="POST" action="{{ url_for('auth.login') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="form-group">
+            <label for="username">Username</label>
+            <input type="text" id="username" name="username" autocomplete="username" required>
+          </div>
+          <div class="form-group">
+            <label for="password">Master Password</label>
+            <input type="password" id="password" name="password" autocomplete="current-password" required>
+          </div>
+          <button type="submit" class="btn btn-block">Continue</button>
+        </form>
+        <p class="muted" style="margin-top: 1rem;">
+          Need an account? <a href="{{ url_for('auth.register') }}">Create a vault</a>
+        </p>
+      {% endif %}
+    </div>
+  </main>
+</body>
+</html>
